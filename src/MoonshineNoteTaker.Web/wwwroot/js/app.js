@@ -467,9 +467,12 @@ document.getElementById('setting-echo').addEventListener('change', saveSettings)
 
 // ─── Model Selection ────────────────────────────────────────────────
 
+let modelListData = null;
+
 async function loadModelList() {
     const select = document.getElementById('setting-model');
     const info = document.getElementById('model-info');
+    const dlBtn = document.getElementById('btn-download-model');
     try {
         const resp = await fetch('/api/models');
         if (!resp.ok) {
@@ -477,6 +480,7 @@ async function loadModelList() {
             return;
         }
         const data = await resp.json();
+        modelListData = data;
         select.innerHTML = '';
 
         data.models.forEach(m => {
@@ -485,16 +489,30 @@ async function loadModelList() {
             opt.textContent = m.isDownloaded
                 ? m.displayName
                 : `${m.displayName} (not downloaded)`;
-            opt.disabled = !m.isDownloaded;
             if (m.name === data.activeModel) opt.selected = true;
             select.appendChild(opt);
         });
 
         const active = data.models.find(m => m.name === data.activeModel);
         if (active) info.textContent = active.description;
+        updateDownloadButton();
     } catch (e) {
         console.error('Failed to load models:', e);
         select.innerHTML = '<option value="">Failed to load</option>';
+    }
+}
+
+function updateDownloadButton() {
+    const select = document.getElementById('setting-model');
+    const dlBtn = document.getElementById('btn-download-model');
+    if (!modelListData) return;
+    const selected = modelListData.models.find(m => m.name === select.value);
+    if (selected && !selected.isDownloaded) {
+        dlBtn.hidden = false;
+        dlBtn.textContent = 'Download';
+        dlBtn.disabled = false;
+    } else {
+        dlBtn.hidden = true;
     }
 }
 
@@ -502,13 +520,19 @@ document.getElementById('setting-model').addEventListener('change', async (e) =>
     const modelName = e.target.value;
     if (!modelName) return;
     const info = document.getElementById('model-info');
-    info.textContent = 'Switching...';
+    updateDownloadButton();
 
+    const selected = modelListData?.models.find(m => m.name === modelName);
+    if (selected && !selected.isDownloaded) {
+        info.textContent = `${selected.description} — click Download to get this model`;
+        return;
+    }
+
+    info.textContent = 'Switching...';
     try {
         const resp = await fetch(`/api/models/switch/${encodeURIComponent(modelName)}`, { method: 'POST' });
         if (resp.ok) {
             info.textContent = 'Model will be used for the next recording.';
-            // Refresh to update descriptions
             setTimeout(loadModelList, 1000);
         } else {
             const err = await resp.text();
@@ -516,6 +540,38 @@ document.getElementById('setting-model').addEventListener('change', async (e) =>
         }
     } catch (err) {
         info.textContent = 'Switch failed';
+    }
+});
+
+document.getElementById('btn-download-model').addEventListener('click', async () => {
+    const select = document.getElementById('setting-model');
+    const info = document.getElementById('model-info');
+    const dlBtn = document.getElementById('btn-download-model');
+    const modelName = select.value;
+    if (!modelName) return;
+
+    dlBtn.disabled = true;
+    dlBtn.textContent = 'Downloading...';
+    info.textContent = 'Downloading model — this may take a few minutes...';
+
+    try {
+        const resp = await fetch(`/api/models/download/${encodeURIComponent(modelName)}`, { method: 'POST' });
+        if (resp.ok) {
+            info.textContent = 'Download complete! Switching to model...';
+            dlBtn.hidden = true;
+            // Auto-switch to the newly downloaded model
+            await fetch(`/api/models/switch/${encodeURIComponent(modelName)}`, { method: 'POST' });
+            setTimeout(loadModelList, 500);
+        } else {
+            const err = await resp.text();
+            info.textContent = `Download failed: ${err}`;
+            dlBtn.textContent = 'Retry';
+            dlBtn.disabled = false;
+        }
+    } catch (err) {
+        info.textContent = 'Download failed — check your internet connection';
+        dlBtn.textContent = 'Retry';
+        dlBtn.disabled = false;
     }
 });
 

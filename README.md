@@ -63,10 +63,8 @@ git clone https://github.com/jonx/MoonshineNoteTakerCharp.git
 cd MoonshineNoteTakerCharp
 dotnet build
 
-# 5. Download a transcription model (see "Available models" below)
+# 5. Run (the default model downloads automatically on first launch)
 dotnet run --project src/MoonshineNoteTaker.Web
-# In another terminal:
-curl -X POST http://localhost:5000/api/models/download/medium-streaming-en
 ```
 
 System audio capture uses **WASAPI loopback** — works out of the box, no extra setup needed. Check "Record system audio" in Settings. **Tested and working.**
@@ -97,10 +95,8 @@ git clone https://github.com/jonx/MoonshineNoteTakerCharp.git
 cd MoonshineNoteTakerCharp
 dotnet build
 
-# 7. Download a transcription model (see "Available models" below)
+# 7. Run (the default model downloads automatically on first launch)
 dotnet run --project src/MoonshineNoteTaker.Web
-# In another terminal:
-curl -X POST http://localhost:5000/api/models/download/medium-streaming-en
 ```
 
 System audio capture on macOS requires **BlackHole** (free, open source virtual audio driver) and **ffmpeg** (for capturing audio from the BlackHole device). Both are installed via Homebrew in the steps above. Without BlackHole, only microphone capture is available. **Not yet tested** — the implementation follows the expected APIs but may need fixes.
@@ -127,10 +123,8 @@ git clone https://github.com/jonx/MoonshineNoteTakerCharp.git
 cd MoonshineNoteTakerCharp
 dotnet build
 
-# 6. Download a transcription model (see "Available models" below)
+# 6. Run (the default model downloads automatically on first launch)
 dotnet run --project src/MoonshineNoteTaker.Web
-# In another terminal:
-curl -X POST http://localhost:5000/api/models/download/medium-streaming-en
 ```
 
 System audio capture uses **PulseAudio monitor sources** — works out of the box on most desktop Linux distributions. The app automatically finds the default sink's monitor source. For PipeWire-based systems, the PulseAudio compatibility layer (`pipewire-pulse`) is required (usually installed by default). **Not yet tested** — the implementation follows the expected APIs but may need fixes.
@@ -159,9 +153,18 @@ Open `http://localhost:5000` in your browser.
 
 Use `--Port=<number>` to change the port if 5000 is in use.
 
-### Available models
+### Models
 
-All models are English-only, streaming-capable, and run entirely on-device. You can switch between them in Settings without restarting the app — the selected model is used for the next recording session.
+On first launch, the app automatically downloads the default model (`medium-streaming-en`, ~300 MB). This happens in the background — you'll see progress in the terminal. Once complete, you can start recording immediately.
+
+You can also download additional models from the Settings panel in the browser UI, or via the API:
+
+```bash
+curl -X POST http://localhost:5000/api/models/download/small-streaming-en
+curl -X POST http://localhost:5000/api/models/download/tiny-streaming-en
+```
+
+All models are English-only, streaming-capable, and run entirely on-device. Switch between them in Settings — the selected model is used for the next recording session.
 
 | Model | Parameters | Download Size | Speed | Accuracy (WER) |
 |-------|-----------|--------------|-------|-----------------|
@@ -170,16 +173,6 @@ All models are English-only, streaming-capable, and run entirely on-device. You 
 | `tiny-streaming-en` | 34M | ~40 MB | Fastest | Fair (12.00%) |
 
 WER = Word Error Rate on LibriSpeech test-clean (lower is better). The **medium** model is selected by default. Use the **tiny** model on lower-end hardware for real-time performance, or the **small** model for a good balance.
-
-To download a model:
-```bash
-# Start the app first, then in another terminal:
-curl -X POST http://localhost:5000/api/models/download/medium-streaming-en
-curl -X POST http://localhost:5000/api/models/download/small-streaming-en
-curl -X POST http://localhost:5000/api/models/download/tiny-streaming-en
-```
-
-Or download all three and switch between them in the Settings panel.
 
 ## Project Structure
 
