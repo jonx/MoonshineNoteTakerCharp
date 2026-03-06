@@ -13,6 +13,8 @@ See [IMPLEMENTATION.md](IMPLEMENTATION.md) for technical details on the port: ar
 - **Export** — Save as SRT captions or WAV audio.
 - **Fully offline** — All processing happens on your machine. No data leaves your computer.
 
+> **Recording notice:** When using system audio capture to record calls or meetings, always inform all participants that the conversation is being recorded. Recording without consent may violate local laws.
+
 ## Architecture
 
 ```

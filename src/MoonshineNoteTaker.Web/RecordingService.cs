@@ -42,22 +42,36 @@ public sealed class RecordingService : IDisposable
     {
         var modelPath = Path.Combine(_modelsBaseDir, _activeModelName);
         bool modelExists = Directory.Exists(modelPath);
+
+        PushLog("info", $"Starting session: mic={captureMic} system={captureSystem} model={_activeModelName}");
+
         if (!modelExists)
+        {
             _logger.LogWarning("Model path not found: {Path}. Transcription will not work.", modelPath);
+            PushLog("warn", $"Model not found at {modelPath}");
+        }
 
         // Create separate transcriber per audio source so their streams don't interleave
         if (captureMic && modelExists)
         {
-            _micTranscriber = new NativeMoonshineTranscriber();
-            _micTranscriber.OnTranscriptEvent += HandleTranscriptEvent;
+            PushLog("info", "Initializing mic transcriber...");
+            var micT = new NativeMoonshineTranscriber();
+            micT.OnTranscriptEvent += HandleTranscriptEvent;
+            micT.OnLog += (level, msg) => PushLog(level, $"[mic] {msg}");
+            _micTranscriber = micT;
             await _micTranscriber.InitializeAsync(modelPath);
+            PushLog("info", "Mic transcriber ready");
         }
 
         if (captureSystem && modelExists)
         {
-            _systemTranscriber = new NativeMoonshineTranscriber();
-            _systemTranscriber.OnTranscriptEvent += HandleTranscriptEvent;
+            PushLog("info", "Initializing system audio transcriber...");
+            var sysT = new NativeMoonshineTranscriber();
+            sysT.OnTranscriptEvent += HandleTranscriptEvent;
+            sysT.OnLog += (level, msg) => PushLog(level, $"[sys] {msg}");
+            _systemTranscriber = sysT;
             await _systemTranscriber.InitializeAsync(modelPath);
+            PushLog("info", "System audio transcriber ready");
         }
 
         // Set up capture devices
@@ -67,22 +81,29 @@ public sealed class RecordingService : IDisposable
         {
             try
             {
+                PushLog("info", "Creating system audio capture device...");
                 system = SystemAudioCaptureFactory.Create();
+                PushLog("info", $"System audio capture: {system.GetType().Name}");
             }
             catch (Exception ex)
             {
                 _logger.LogWarning("Failed to create system audio capture: {Error}. Continuing with mic only.", ex.Message);
+                PushLog("error", $"System audio capture failed: {ex.Message}");
             }
         }
 
         _orchestrator = new RecordingOrchestrator(_document, _micTranscriber, _systemTranscriber, mic, system);
         await _orchestrator.StartAsync();
+        PushLog("info", "Recording started");
     }
 
     public async Task StopAsync()
     {
+        PushLog("info", "Stopping session...");
+
         if (_orchestrator is not null)
         {
+            PushLog("info", "Stopping audio capture...");
             await _orchestrator.StopAsync();
             _orchestrator.Dispose();
             _orchestrator = null;
@@ -90,6 +111,7 @@ public sealed class RecordingService : IDisposable
 
         if (_micTranscriber is not null)
         {
+            PushLog("info", "Stopping mic transcriber...");
             await _micTranscriber.StopAsync();
             _micTranscriber.Dispose();
             _micTranscriber = null;
@@ -97,10 +119,13 @@ public sealed class RecordingService : IDisposable
 
         if (_systemTranscriber is not null)
         {
+            PushLog("info", "Stopping system audio transcriber...");
             await _systemTranscriber.StopAsync();
             _systemTranscriber.Dispose();
             _systemTranscriber = null;
         }
+
+        PushLog("info", "Session stopped");
     }
 
     public void StartPlayback(long? startOffset, long? endOffset)
@@ -267,6 +292,11 @@ public sealed class RecordingService : IDisposable
             evt.HasSpeakerId,
             evt.SpeakerIndex
         });
+    }
+
+    private void PushLog(string level, string message)
+    {
+        _ = _hubContext.Clients.All.SendAsync("ServerLog", level, message);
     }
 
     public void Dispose()

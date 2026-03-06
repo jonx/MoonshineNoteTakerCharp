@@ -21,7 +21,6 @@ public sealed class Sdl2AudioPlayer : IAudioPlayer
     public long CurrentSampleOffset => _currentOffset;
 
     public event Action<AudioPlayerEvent>? OnEvent;
-    public event Action<List<ulong>>? OnPlayingLineIdsChanged;
 
     public void Play(Func<long, int, float[]> audioDataProvider, long startOffset = 0, long? endOffset = null)
     {

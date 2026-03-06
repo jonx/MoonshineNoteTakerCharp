@@ -63,10 +63,12 @@ const connection = new signalR.HubConnectionBuilder()
     .build();
 
 connection.on('TranscriptUpdate', (evt) => {
+    logMsg('event', `TranscriptUpdate: ${evt.type} line=${evt.lineId} src=${evt.source} text="${evt.text?.substring(0, 60)}${evt.text?.length > 60 ? '...' : ''}"`);
     handleTranscriptEvent(evt);
 });
 
 connection.on('RecordingStarted', () => {
+    logMsg('info', 'Recording started');
     importZone.classList.add('hidden');
     lastSpeakerIndex = null;
     isRecording = true;
@@ -77,6 +79,7 @@ connection.on('RecordingStarted', () => {
 });
 
 connection.on('RecordingStopped', () => {
+    logMsg('info', 'Recording stopped');
     isRecording = false;
     btnRecord.textContent = 'Record';
     btnRecord.classList.remove('recording');
@@ -114,6 +117,10 @@ connection.on('PlaybackHighlight', (lineIds) => {
     highlightLines(lineIds);
 });
 
+connection.on('ServerLog', (level, message) => {
+    logMsg(level, `[server] ${message}`);
+});
+
 connection.on('AudioDevices', (devices) => {
     const select = document.getElementById('setting-mic-device');
     select.innerHTML = '<option value="">Default</option>';
@@ -126,10 +133,10 @@ connection.on('AudioDevices', (devices) => {
 });
 
 connection.start().then(() => {
-    console.log('SignalR connected');
+    logMsg('info', 'SignalR connected');
     connection.invoke('GetAudioDevices');
 }).catch(err => {
-    console.error('SignalR connection failed:', err);
+    logMsg('error', `SignalR connection failed: ${err}`);
     statusEl.textContent = 'Connection failed';
 });
 
@@ -222,10 +229,12 @@ function clearPlaybackHighlights() {
 
 btnRecord.addEventListener('click', () => {
     if (isRecording) {
+        logMsg('info', 'Requesting stop...');
         connection.invoke('StopRecording');
     } else {
         const mic = document.getElementById('setting-mic').checked;
         const sys = document.getElementById('setting-system').checked;
+        logMsg('info', `Requesting start: mic=${mic} system=${sys}`);
         connection.invoke('StartRecording', mic, sys);
     }
 });
@@ -430,15 +439,49 @@ function downloadFile(name, content, type) {
     URL.revokeObjectURL(url);
 }
 
-// ─── Settings Panel ─────────────────────────────────────────────────
+// ─── Side Panels (push content, not overlay) ───────────────────────
 
-document.getElementById('btn-settings').addEventListener('click', () => {
-    document.getElementById('settings-panel').classList.toggle('open');
-});
+function togglePanel(panelId) {
+    const panel = document.getElementById(panelId);
+    const isOpen = panel.classList.contains('open');
+    // Close all panels first
+    document.querySelectorAll('.side-panel.open').forEach(p => p.classList.remove('open'));
+    // Toggle the requested one (if it was closed, open it)
+    if (!isOpen) panel.classList.add('open');
+}
 
+document.getElementById('btn-settings').addEventListener('click', () => togglePanel('settings-panel'));
 document.getElementById('btn-close-settings').addEventListener('click', () => {
     document.getElementById('settings-panel').classList.remove('open');
 });
+
+document.getElementById('btn-logs').addEventListener('click', () => togglePanel('logs-panel'));
+document.getElementById('btn-close-logs').addEventListener('click', () => {
+    document.getElementById('logs-panel').classList.remove('open');
+});
+document.getElementById('btn-clear-logs').addEventListener('click', () => {
+    document.getElementById('log-output').innerHTML = '';
+});
+
+// ─── Debug Logging ──────────────────────────────────────────────────
+
+function logMsg(level, msg) {
+    const el = document.getElementById('log-output');
+    const entry = document.createElement('div');
+    entry.className = 'log-entry log-' + level;
+    const now = new Date();
+    const ts = now.toLocaleTimeString('en-GB', { hour12: false }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
+    entry.innerHTML = `<span class="log-time">${ts}</span>${escapeHtml(msg)}`;
+    el.appendChild(entry);
+    // Keep scrolled to bottom
+    el.scrollTop = el.scrollHeight;
+    // Cap at 500 entries
+    while (el.children.length > 500) el.removeChild(el.firstChild);
+}
+
+function escapeHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
 
 document.getElementById('setting-fontsize').addEventListener('input', (e) => {
     editor.style.fontSize = e.target.value + 'px';
@@ -596,6 +639,7 @@ async function loadAboutInfo() {
             <div class="about-row"><span class="about-label">Inference</span><span>${data.inference}</span></div>
             <div class="about-row"><span class="about-label">Tokenizer</span><span>${data.tokenizer}</span></div>
             <div class="about-row"><span class="about-label">Audio</span><span>${data.audioCapture}</span></div>
+            <div class="about-row"><span class="about-label">Source</span><span><a href="https://github.com/jonx/MoonshineNoteTakerCharp" target="_blank">github.com/jonx</a></span></div>
         `;
     } catch (e) {
         el.textContent = 'Could not load info';

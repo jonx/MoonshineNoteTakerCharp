@@ -236,7 +236,8 @@ lifetime.ApplicationStopping.Register(() =>
 Console.WriteLine($"Moonshine Note Taker running at http://localhost:{port}");
 
 // Auto-download default model on first run if no models are present
-_ = Task.Run(async () =>
+var downloadCts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStopping);
+var downloadTask = Task.Run(async () =>
 {
     var modelsDir = Path.Combine(AppContext.BaseDirectory, "models");
     var hasAnyModel = ModelDownloader.AvailableModels.Keys
@@ -251,16 +252,17 @@ _ = Task.Run(async () =>
         {
             var progress = new Progress<(string file, double percent)>(p =>
                 Console.WriteLine($"  [{defaultModel}] {p.file}: {p.percent:F0}%"));
-            await ModelDownloader.DownloadModelAsync(defaultModel, modelPath, progress);
+            await ModelDownloader.DownloadModelAsync(defaultModel, modelPath, progress, downloadCts.Token);
             Console.WriteLine($"Model {defaultModel} downloaded successfully. Ready to record.");
         }
+        catch (OperationCanceledException) { Console.WriteLine("Model download cancelled."); }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Auto-download failed: {ex.Message}");
             Console.Error.WriteLine("Download manually: curl -X POST http://localhost:{0}/api/models/download/medium-streaming-en", port);
         }
     }
-});
+}, downloadCts.Token);
 
 try
 {
@@ -269,4 +271,10 @@ try
 catch (IOException ex) when (ex.InnerException is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse })
 {
     Console.Error.WriteLine($"Port {port} is already in use. Stop the other instance or use --Port=<number> to pick a different port.");
+}
+finally
+{
+    downloadCts.Cancel();
+    try { downloadTask.Wait(TimeSpan.FromSeconds(3)); } catch { }
+    downloadCts.Dispose();
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using MoonshineNoteTaker.Core.Audio;
@@ -31,6 +32,9 @@ public sealed class NativeMoonshineTranscriber : ITranscriber
 
     // Track line states for event emission
     private readonly Dictionary<ulong, TrackedLine> _trackedLines = new();
+
+    /// <summary>Called with (level, message) for debug logging.</summary>
+    public event Action<string, string>? OnLog;
 
     public event Action<TranscriptEvent>? OnTranscriptEvent;
 
@@ -144,7 +148,12 @@ public sealed class NativeMoonshineTranscriber : ITranscriber
                 // Periodically request transcription updates
                 if (_streamTime - _lastUpdateTime >= UpdateIntervalSeconds)
                 {
+                    var sw = Stopwatch.StartNew();
                     UpdateTranscription(source);
+                    sw.Stop();
+                    var queueDepth = _audioQueue.Reader.Count;
+                    if (sw.ElapsedMilliseconds > 100 || queueDepth > 5)
+                        OnLog?.Invoke("warn", $"TranscribeStream took {sw.ElapsedMilliseconds}ms, queue depth={queueDepth}, stream time={_streamTime:F1}s");
                     _lastUpdateTime = _streamTime;
                 }
             }

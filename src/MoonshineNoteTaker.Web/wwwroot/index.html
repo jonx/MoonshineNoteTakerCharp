@@ -15,27 +15,97 @@
             <button class="btn btn-sm" id="btn-load" title="Load transcript">Load</button>
             <button class="btn btn-sm" id="btn-export-srt" title="Export captions">SRT</button>
             <button class="btn btn-sm" id="btn-export-wav" title="Export audio">WAV</button>
+            <button class="btn btn-sm" id="btn-logs" title="Debug logs">Logs</button>
             <button class="btn btn-sm" id="btn-settings" title="Settings">Settings</button>
         </div>
     </div>
 
-    <!-- Transcript editor -->
-    <div class="transcript-container" id="transcript-container">
-        <div class="transcript-editor"
-             id="transcript-editor"
-             contenteditable="true"
-             spellcheck="false">
-        </div>
-    </div>
+    <!-- Main content row: transcript + side panels -->
+    <div class="main-row">
+        <!-- Transcript editor -->
+        <div class="transcript-container" id="transcript-container">
+            <div class="transcript-editor"
+                 id="transcript-editor"
+                 contenteditable="true"
+                 spellcheck="false">
+            </div>
 
-    <!-- Import drop zone (always visible when editor is empty) -->
-    <div class="import-zone" id="import-zone">
-        <div class="import-zone-content">
-            <div class="import-icon">&#x1F3A4;</div>
-            <div class="import-text">Drop a WAV file here to transcribe</div>
-            <div class="import-or">or</div>
-            <button class="btn" id="btn-browse">Browse files</button>
-            <input type="file" id="file-input" accept=".wav" hidden>
+            <!-- Import drop zone (always visible when editor is empty) -->
+            <div class="import-zone" id="import-zone">
+                <div class="import-zone-content">
+                    <div class="import-icon">&#x1F3A4;</div>
+                    <div class="import-text">Drop a WAV file here to transcribe</div>
+                    <div class="import-or">or</div>
+                    <button class="btn" id="btn-browse">Browse files</button>
+                    <input type="file" id="file-input" accept=".wav" hidden>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings panel (pushes content) -->
+        <div class="side-panel" id="settings-panel">
+            <div class="side-panel-header">
+                <h2>Settings</h2>
+                <button class="btn btn-sm" id="btn-close-settings">Close</button>
+            </div>
+            <div class="side-panel-body">
+                <div class="setting-group">
+                    <label><input type="checkbox" id="setting-mic" checked> Record microphone</label>
+                </div>
+                <div class="setting-group">
+                    <label><input type="checkbox" id="setting-system"> Record system audio</label>
+                </div>
+                <div class="setting-group">
+                    <label><input type="checkbox" id="setting-echo" disabled title="Not yet implemented"> Echo cancellation</label>
+                    <div class="model-info">Not yet implemented</div>
+                </div>
+                <div class="setting-group">
+                    <label><input type="checkbox" id="setting-speakers" disabled title="Requires diarization-capable models (not yet supported)"> Show speaker IDs</label>
+                    <div class="model-info">Not supported by current streaming models</div>
+                </div>
+                <div class="setting-group">
+                    <label><input type="checkbox" id="setting-source"> Show audio source</label>
+                </div>
+
+                <h2>Model</h2>
+                <div class="setting-group">
+                    <select id="setting-model">
+                        <option value="">Loading...</option>
+                    </select>
+                    <button class="btn btn-sm" id="btn-download-model" style="margin-top: 6px;" hidden>Download</button>
+                    <div class="model-info" id="model-info"></div>
+                </div>
+
+                <h2>Microphone</h2>
+                <div class="setting-group">
+                    <select id="setting-mic-device">
+                        <option value="">Default</option>
+                    </select>
+                </div>
+
+                <h2>Appearance</h2>
+                <div class="setting-group">
+                    <label>Font size</label>
+                    <input type="range" id="setting-fontsize" min="12" max="24" value="15">
+                </div>
+
+                <h2>About</h2>
+                <div class="about-info" id="about-info">Loading...</div>
+            </div>
+        </div>
+
+        <!-- Logs panel (pushes content) -->
+        <div class="side-panel" id="logs-panel">
+            <div class="side-panel-header">
+                <h2>Logs</h2>
+                <div style="display: flex; gap: 6px;">
+                    <button class="btn btn-sm" id="btn-clear-logs">Clear</button>
+                    <button class="btn btn-sm" id="btn-close-logs">Close</button>
+                </div>
+            </div>
+            <div class="side-panel-body">
+                <div class="log-output" id="log-output"></div>
+            </div>
         </div>
     </div>
 
@@ -50,57 +120,6 @@
     <!-- File drop overlay (shown during drag) -->
     <div class="drop-overlay" id="drop-overlay">
         Drop audio file to transcribe
-    </div>
-
-    <!-- Settings panel -->
-    <div class="settings-panel" id="settings-panel">
-        <h2>Settings</h2>
-
-        <div class="setting-group">
-            <label><input type="checkbox" id="setting-mic" checked> Record microphone</label>
-        </div>
-        <div class="setting-group">
-            <label><input type="checkbox" id="setting-system"> Record system audio</label>
-        </div>
-        <div class="setting-group">
-            <label><input type="checkbox" id="setting-echo"> Echo cancellation</label>
-        </div>
-        <div class="setting-group">
-            <label><input type="checkbox" id="setting-speakers" disabled title="Requires diarization-capable models (not yet supported)"> Show speaker IDs</label>
-            <div class="model-info">Not supported by current streaming models</div>
-        </div>
-        <div class="setting-group">
-            <label><input type="checkbox" id="setting-source"> Show audio source</label>
-        </div>
-
-        <h2>Model</h2>
-        <div class="setting-group">
-            <select id="setting-model">
-                <option value="">Loading...</option>
-            </select>
-            <button class="btn btn-sm" id="btn-download-model" style="margin-top: 6px;" hidden>Download</button>
-            <div class="model-info" id="model-info"></div>
-        </div>
-
-        <h2>Microphone</h2>
-        <div class="setting-group">
-            <select id="setting-mic-device">
-                <option value="">Default</option>
-            </select>
-        </div>
-
-        <h2>Appearance</h2>
-        <div class="setting-group">
-            <label>Font size</label>
-            <input type="range" id="setting-fontsize" min="12" max="24" value="15">
-        </div>
-
-        <h2>About</h2>
-        <div class="about-info" id="about-info">Loading...</div>
-
-        <div style="margin-top: 24px;">
-            <button class="btn btn-sm" id="btn-close-settings">Close</button>
-        </div>
     </div>
 
     <!-- SignalR -->
